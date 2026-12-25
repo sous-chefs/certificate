@@ -40,6 +40,12 @@ property :create_subfolders, [true, false], default: true
 property :owner, [String, Integer], default: 'root'
 property :group, [String, Integer], default: 'root'
 
+property :manage_key, [true, false], default: true
+property :manage_chain, [true, false], default: true
+property :key_owner, [String, Integer], default: lazy { owner }
+property :key_group, [String, Integer], default: lazy { group }
+property :key_backup, [Integer, false], default: false, callbacks: { 'must be false or non-negative' => ->(value) { value == false || value >= 0 } }
+
 # sensitive by default
 property :sensitive, [true, false], default: true
 
@@ -115,46 +121,32 @@ action :create do
       recursive true
     end
 
-    directory ::File.join(new_resource.cert_path, 'private') do
-      owner new_resource.owner
-      group new_resource.group
-      mode '0750'
-      recursive true
+    if new_resource.manage_key && !new_resource.combined_file
+      directory ::File.join(new_resource.cert_path, 'private') do
+        owner new_resource.owner
+        group new_resource.group
+        mode '0750'
+        recursive true
+      end
     end
   end
 
-  # Special handling for combined files (e.g. HAProxy)
-  if new_resource.combined_file
-    file certificate_path do
-      content "#{cert_data['cert']}\n#{cert_data['chain']}\n#{cert_data['key']}"
-      owner new_resource.owner
-      group new_resource.group
-      mode '0640'
-      sensitive new_resource.sensitive
-    end
+  bundle = new_resource.combined_file || new_resource.nginx_cert
+  includes_key = new_resource.combined_file && new_resource.manage_key
+  parts = [cert_data['cert']]
+  parts << cert_data['chain'] if bundle && new_resource.manage_chain
+  parts << cert_data['key'] if includes_key
 
-    next
+  file certificate_path do
+    content(bundle ? parts.join("\n") : parts.first)
+    owner(includes_key ? new_resource.key_owner : new_resource.owner)
+    group(includes_key ? new_resource.key_group : new_resource.group)
+    mode(bundle ? '0640' : '0644')
+    backup new_resource.key_backup if new_resource.combined_file
+    sensitive new_resource.sensitive
   end
 
-  # Combined cert file for nginx
-  if new_resource.nginx_cert
-    file certificate_path do
-      content "#{cert_data['cert']}\n#{cert_data['chain']}"
-      owner new_resource.owner
-      group new_resource.group
-      mode '0640'
-      sensitive new_resource.sensitive
-    end
-  else
-    # Separate chain and cert files
-    file certificate_path do
-      content cert_data['cert']
-      owner new_resource.owner
-      group new_resource.group
-      mode '0644'
-      sensitive new_resource.sensitive
-    end
-
+  if new_resource.manage_chain && !bundle
     file chain_path do
       content cert_data['chain']
       owner new_resource.owner
@@ -164,28 +156,37 @@ action :create do
     end
   end
 
-  # Private key
-  file key_path do
-    content cert_data['key']
-    owner new_resource.owner
-    group new_resource.group
-    mode '0640'
-    sensitive new_resource.sensitive
+  if new_resource.manage_key && !new_resource.combined_file
+    file key_path do
+      content cert_data['key']
+      owner new_resource.key_owner
+      group new_resource.key_group
+      mode '0640'
+      backup new_resource.key_backup
+      sensitive new_resource.sensitive
+    end
   end
 end
 
 action :delete do
   file certificate_path do
+    sensitive new_resource.sensitive
+    backup new_resource.key_backup if new_resource.combined_file
     action :delete
   end
 
-  file key_path do
-    action :delete
-    not_if { new_resource.combined_file }
+  if new_resource.manage_key && !new_resource.combined_file
+    file key_path do
+      sensitive new_resource.sensitive
+      backup new_resource.key_backup
+      action :delete
+    end
   end
 
-  file chain_path do
-    action :delete
-    not_if { new_resource.combined_file || new_resource.nginx_cert }
+  if new_resource.manage_chain && !new_resource.combined_file && !new_resource.nginx_cert
+    file chain_path do
+      sensitive new_resource.sensitive
+      action :delete
+    end
   end
 end

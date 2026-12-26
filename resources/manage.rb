@@ -40,6 +40,8 @@ property :create_subfolders, [true, false], default: true
 property :owner, [String, Integer], default: 'root'
 property :group, [String, Integer], default: 'root'
 
+property :validate_pem, [true, false], default: false
+property :require_chain, [true, false], default: false
 property :manage_key, [true, false], default: true
 property :manage_chain, [true, false], default: true
 property :key_owner, [String, Integer], default: lazy { owner }
@@ -111,6 +113,13 @@ action :create do
   if cert_data.nil?
     Chef::Log.warn("No certificate data found for #{new_resource.search_id}!")
     next
+  end
+
+  if new_resource.validate_pem || new_resource.require_chain
+    Certificate::Cookbook::Validation.validate!(cert_data,
+      manage_key: new_resource.manage_key,
+      manage_chain: new_resource.manage_chain,
+      require_chain: new_resource.require_chain)
   end
 
   if new_resource.create_subfolders

@@ -81,3 +81,20 @@ describe 'certificate_manage lifecycle' do
     it { is_expected.to create_file('/etc/ssl/certs/fauxhai.local.pem').with(content: "leaf\nkey", group: 'tls', backup: false) }
   end
 end
+
+describe 'certificate_manage PEM checks' do
+  step_into :certificate_manage
+  platform 'ubuntu'
+
+  recipe do
+    certificate_manage 'invalid' do
+      data_bag_type 'none'
+      plaintext_cert 'invalid'
+      validate_pem true
+    end
+  end
+
+  it 'rejects invalid material on create' do
+    expect { chef_run }.to raise_error(ArgumentError, /Invalid PEM certificate/)
+  end
+end

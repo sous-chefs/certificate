@@ -90,3 +90,14 @@ corresponding file setting. Directory permissions still follow `owner` and
 Chef backups for private keys and files containing keys are disabled by
 default on replacement and deletion. Set `key_backup` to a non-negative
 integer to retain that many copies. Existing backups remain on disk.
+
+## Validate incoming material
+
+Set `validate_pem true` to check the input before creating directories or
+files. Supply exactly one PEM leaf certificate, a matching unencrypted PEM
+private key when managed, and zero or more PEM certificates in the managed
+chain. This checks syntax and key matching only. It does not establish trust.
+
+Set `require_chain true` to enable those checks and require at least one
+chain certificate. This conflicts with `manage_chain false`. Both validation
+options default to false. Deletion requires no source material.

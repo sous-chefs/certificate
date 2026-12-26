@@ -2,6 +2,13 @@
 
 This file is used to list changes made in each version of the certificate cookbook.
 
+## [3.1.0](https://github.com/sous-chefs/certificate/compare/v3.0.0...v3.1.0) (2026-12-26)
+
+
+### Features
+
+* control certificate file lifecycle and private key access ([#222](https://github.com/sous-chefs/certificate/issues/222)) ([ce5f8d7](https://github.com/sous-chefs/certificate/commit/ce5f8d72be5867f04e49b9f4368574daf8208f98))
+
 ## [3.0.0](https://github.com/sous-chefs/certificate/compare/certificate-v2.1.5...certificate-v3.0.0) (2026-04-13)
 
 

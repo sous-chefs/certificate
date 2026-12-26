@@ -74,3 +74,19 @@ certificate_manage 'old_cert' do
   action :delete
 end
 ```
+
+## File lifecycle
+
+Set `manage_key false` or `manage_chain false` to leave that separate file alone
+during create and delete and omit its content from bundles. Both default to
+true. Deleting a combined file removes the whole file. Use the same options
+for both actions. Switching layouts leaves previous files in place.
+
+Use `key_owner` and `key_group` to override the owner and group of the private
+key or combined file. Each accepts a name or numeric ID and inherits the
+corresponding file setting. Directory permissions still follow `owner` and
+`group`. The private directory uses mode `0750`. Set `group` to a group the service belongs to or use `create_subfolders false` with an accessible directory.
+
+Chef backups for private keys and files containing keys are disabled by
+default on replacement and deletion. Set `key_backup` to a non-negative
+integer to retain that many copies. Existing backups remain on disk.
